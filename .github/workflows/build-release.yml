@@ -1,0 +1,50 @@
+name: Build & Release
+
+# 推送形如 v1.0.0 的版本 tag 时：在线编译 → 打包 → 自动创建 GitHub Release。
+# 也可在 Actions 页手动触发（workflow_dispatch）仅编译打包做验证，不发 release。
+
+on:
+  push:
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build (GUI + CLI)
+        shell: cmd
+        run: build.bat
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item build\flac2wma.exe     dist\
+          Copy-Item build\flac2wma_cli.exe dist\
+          Copy-Item README.md              dist\
+          Compress-Archive -Path dist\* -DestinationPath FLAC-to-WMA-win64.zip -Force
+          Write-Output "--- packaged ---"
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FLAC-to-WMA-win64
+          path: FLAC-to-WMA-win64.zip
+
+      - name: Create Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: FLAC-to-WMA-win64.zip
+          generate_release_notes: true

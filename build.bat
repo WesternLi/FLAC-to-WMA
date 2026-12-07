@@ -9,14 +9,31 @@ rem ==========================================================================
 setlocal enabledelayedexpansion
 pushd "%~dp0"
 
-rem ---- locate MSVC environment (vcvars64.bat) ----
+rem ---- set up MSVC environment (vcvars64.bat) ----
 set "VCVARS="
+
+rem (1) manual override
 if defined MSVC_VCVARS if exist "%MSVC_VCVARS%" set "VCVARS=%MSVC_VCVARS%"
+
+rem (2) vswhere: works for any VS edition (Community/Professional/Enterprise/BuildTools)
+if not defined VCVARS (
+    set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+    if exist "!VSWHERE!" (
+        for /f "usebackq tokens=*" %%i in (`call "!VSWHERE!" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSDIR=%%i"
+    )
+    if defined VSDIR if exist "!VSDIR!\VC\Auxiliary\Build\vcvars64.bat" set "VCVARS=!VSDIR!\VC\Auxiliary\Build\vcvars64.bat"
+)
+
+rem (3) hardcoded fallbacks
 if not defined VCVARS if exist "C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvars64.bat" set "VCVARS=C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
 if not defined VCVARS if exist "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" set "VCVARS=C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
 if not defined VCVARS if exist "D:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat" set "VCVARS=D:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
 if not defined VCVARS if exist "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat" set "VCVARS=C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
 if not defined VCVARS if exist "C:\Program Files (x86)\Microsoft Visual Studio\2019\BuildTools\VC\Auxiliary\Build\vcvars64.bat" set "VCVARS=C:\Program Files (x86)\Microsoft Visual Studio\2019\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
+
+rem if cl already on PATH (e.g. dev prompt or CI preconfigured env), skip calling vcvars
+where cl >nul 2>&1
+if not errorlevel 1 goto :env_ready
 if not defined VCVARS (
     echo [ERROR] Visual Studio C++ toolset not found ^(vcvars64.bat^).
     echo         Install the "Desktop development with C++" workload,
@@ -25,6 +42,7 @@ if not defined VCVARS (
     exit /b 1
 )
 call "%VCVARS%" >nul
+:env_ready
 
 if not exist build mkdir build
 
