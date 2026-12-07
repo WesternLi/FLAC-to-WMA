@@ -1,0 +1,21 @@
+# 编译产物
+build/
+*.obj
+*.exe
+*.pdb
+*.ilk
+*.idb
+*.iobj
+*.ipdb
+*.exp
+*.lib
+
+# 转换 / 测试输出
+*.wma
+*.wav
+*.log
+
+# 临时文件
+*.tmp
+Thumbs.db
+.DS_Store
